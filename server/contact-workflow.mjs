@@ -20,6 +20,9 @@ export async function saveContactFollowup(sql,b,actor){
  const settings=config?.value||{mode:'manual',delay_hours:48};
  const followupAt=b.status==='quote_sent'&&row.value.status!=='quote_sent'?new Date(Date.now()+Number(settings.delay_hours||48)*3600000).toISOString():due;
  const patch={status:b.status,recap,mode,followup_mode:settings.mode,followup_at:followupAt,updated_by:actor.id,updated_at:new Date().toISOString()};
+ // Internal notes of the prospect file and the client cabinet created from it (both optional, kept when omitted).
+ if(b.notes!==undefined){const notes=String(b.notes||'').trim();if(notes.length>10000)throw fail(400,'Notes trop longues.');patch.notes=notes;}
+ if(b.cabinet_id!==undefined)patch.cabinet_id=/^[0-9a-f-]{36}$/i.test(String(b.cabinet_id||''))?String(b.cabinet_id):null;
  const [updated]=await sql`UPDATE platform_state SET value=value||${JSON.stringify(patch)}::jsonb,updated_at=now() WHERE key=${key} RETURNING value`;
  await sql`UPDATE operational_events SET status=${b.status==='closed'?'resolved':'open'},resolved_at=CASE WHEN ${b.status==='closed'} THEN now() ELSE NULL END,updated_at=now() WHERE entity_type='contact_request' AND entity_id=${String(b.id)}`;
  return updated.value;

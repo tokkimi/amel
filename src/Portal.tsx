@@ -463,7 +463,7 @@ export default function Portal() {
               ? "Créez votre accès pour contacter SmilePec. Après votre rendez-vous et l’acceptation du devis, les outils de votre cabinet seront ouverts."
               : "Connectez-vous avec votre e-mail et votre mot de passe."}
           </p>
-          {authRole !== "admin" && (
+          {authRole !== "admin" && path === "/inscription" && (
             <div className="auth-tabs">
               <button
                 className={modal === "signup" ? "selected" : ""}
@@ -662,21 +662,10 @@ export default function Portal() {
               Connexion
             </button>
             {path !== "/admin" && (
-              <button
-                className="secondary"
-                onClick={() =>
-                  auth(
-                    "signup",
-                    path === "/pro" || path === "/smilepec"
-                      ? "professional"
-                      : path === "/intervenant"
-                        ? "worker"
-                        : "patient",
-                  )
-                }
-              >
-                Créer mon compte
-              </button>
+              <p className="auth-disclosure">
+                Pas encore client ? Votre espace est ouvert par l’équipe SmilePec après signature.{" "}
+                <a href="/#contact">Prendre rendez-vous</a>
+              </p>
             )}
           </section>
           {modal && (
@@ -752,9 +741,9 @@ export default function Portal() {
               <button className="login-button" onClick={() => auth("login")}>
                 Connexion
               </button>
-              <button className="primary" onClick={() => auth("signup")}>
-                Créer mon compte cabinet <ArrowUpRight size={15} />
-              </button>
+              <a className="primary" href="/#contact" onClick={() => setMobile(false)}>
+                Rendez-vous <ArrowUpRight size={15} />
+              </a>
             </>
           )}
           <button

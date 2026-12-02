@@ -111,7 +111,7 @@ export default async function handler(req, res) {
         INSERT INTO platform_state(key,value) SELECT ${'contact-request:'+id},${value}::jsonb||jsonb_build_object('slot_id',${slotId}::text,'starts_at',slot.value->>'starts_at','host_name',slot.value->>'host_name','email_status','pending') FROM slot RETURNING value
       ), notices AS (
         INSERT INTO notifications(id,account_id,kind,title,body,href,category)
-        SELECT md5(${id}::text||a.id::text)::uuid,a.id,'support','Nouvelle demande de rendez-vous',${reference+' · '+name},'/admin?tab=Demandes+SmilePec','support'
+        SELECT md5(${id}::text||a.id::text)::uuid,a.id,'support','Nouvelle demande de rendez-vous',${reference+' · '+name},${'/admin?tab=Prospects&prospect='+id},'support'
         FROM accounts a LEFT JOIN admin_members m ON m.account_id=a.id CROSS JOIN lead
         WHERE a.role='admin' AND NOT a.suspended AND coalesce(m.internal_role,'platform_owner') IN('platform_owner','operations_admin','support_agent') RETURNING id
       ), event AS (

@@ -2,7 +2,7 @@ import PecWorkspace from "./admin/PecWorkspace";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowRight, BarChart3, Briefcase, CalendarDays, Building2, Check, Euro, Eye, Home as HomeIcon, Inbox as InboxIcon, LifeBuoy,
-  LogOut, Menu, RefreshCw, Search, Settings, ShieldCheck, Users, Workflow, X,
+  LogOut, Menu, RefreshCw, Search, Settings, ShieldCheck, UserPlus, Users, Workflow, X,
 } from "lucide-react";
 import { api, Account } from "./client";
 import { CC, CommandContext, Me, Section } from "./admin/context";
@@ -15,6 +15,7 @@ import Cabinet360 from "./admin/Cabinet360";
 import Operations from "./admin/Operations";
 import Finance from "./admin/Finance";
 import Support, { TicketDrawer } from "./admin/Support";
+import Prospects from "./admin/Prospects";
 import Network from "./admin/Network";
 import Analytics from "./admin/Analytics";
 import Security from "./admin/Security";
@@ -31,31 +32,31 @@ const NAV: { key: Section; icon: typeof HomeIcon; perm?: string; badge?: "inbox"
   { key: "Réseau", icon: Users, perm: "account.read" }, { key: "Analytics", icon: BarChart3, perm: "analytics.read" },
 ];
 const ADMIN_NAV: { key: Section; icon: typeof HomeIcon; perm?: string }[] = [{ key: "Sécurité & Audit", icon: ShieldCheck, perm: "audit.read" }, { key: "Configuration", icon: Settings, perm: "settings.read" }];
-// Amel's original admin menu (same names, same order), each entry now opening the improved page.
-type MenuItem = { label: string; section: Section; sub?: string; icon: typeof HomeIcon; perm?: string; badge?: "inbox" | "support"; isNew?: boolean };
+// Simplified menu: one entry per page, everyday work first, administration folded below.
+type MenuItem = { label: string; section: Section; icon: typeof HomeIcon; perm?: string; badge?: "inbox" | "support"; hint: string };
 const MENU: MenuItem[] = [
-  { label: "Vue d’ensemble", section: "Accueil", icon: HomeIcon },
-  { label: "À traiter", section: "Inbox", icon: InboxIcon, badge: "inbox", isNew: true },
-  { label: "Comptes", section: "Réseau", icon: Users, perm: "account.read" },
-  { label: "Vérifications", section: "Réseau", sub: "Vérifications", icon: ShieldCheck, perm: "verification.read" },
-  { label: "Rendez-vous", section: "Opérations", sub: "Rendez-vous", icon: CalendarDays, perm: "cabinet.read" },
-  { label: "Journal d’actions", section: "Sécurité & Audit", icon: Activity, perm: "audit.read" },
-  { label: "Paramètres", section: "Configuration", icon: Settings, perm: "settings.read" },
-  { label: "Mes cabinets clients", section: "Cabinets", icon: Building2, perm: "cabinet.read" },
-  { label: "Demandes SmilePec", section: "Support", icon: LifeBuoy, perm: "support.read", badge: "support" },
-  { label: "Priorités opérationnelles", section: "Opérations", sub: "Poses à venir", icon: Workflow, perm: "cabinet.read" },
-  { label: "Tâches des cabinets", section: "Opérations", sub: "Tâches cabinets", icon: Briefcase, perm: "cabinet.read" },
-  { label: "Tableau PEC · colonnes", section: "Dossiers PEC", icon: Briefcase, perm: "pec.manage" },
-  { label: "Bilan financier détaillé", section: "Finance", icon: Euro, perm: "billing.read" },
-  { label: "Analytics", section: "Analytics", icon: BarChart3, perm: "analytics.read", isNew: true },
+  { label: "Vue d’ensemble", section: "Accueil", icon: HomeIcon, hint: "Les priorités du jour" },
+  { label: "À traiter", section: "Inbox", icon: InboxIcon, badge: "inbox", hint: "Alertes et tâches à faire" },
+  { label: "Prospects", section: "Prospects", icon: UserPlus, perm: "support.read", hint: "Nouveaux contacts du site, rendez-vous, devis" },
+  { label: "Cabinets clients", section: "Cabinets", icon: Building2, perm: "cabinet.read", hint: "Vos cabinets, leur intégration et leur suivi" },
+  { label: "Demandes des cabinets", section: "Support", icon: LifeBuoy, perm: "support.read", badge: "support", hint: "Messages de vos cabinets clients" },
+  { label: "Dossiers PEC", section: "Dossiers PEC", icon: Briefcase, perm: "pec.manage", hint: "Le tableau des prises en charge" },
+  { label: "Planning & tâches", section: "Opérations", icon: Workflow, perm: "cabinet.read", hint: "Tâches, poses à venir, rendez-vous des cabinets" },
+  { label: "Finances", section: "Finance", icon: Euro, perm: "billing.read", hint: "Factures, encaissements, bilans" },
 ];
-const menuActive = (m: MenuItem, section: string, sub: string) => m.section === section && (m.sub ? sub.startsWith(m.sub) : !MENU.some((x) => x !== m && x.section === section && x.sub && sub.startsWith(x.sub)));
-const SECTIONS = [...NAV, ...ADMIN_NAV].map((n) => n.key) as string[];
+const ADMIN_MENU: MenuItem[] = [
+  { label: "Comptes & vérifications", section: "Réseau", icon: Users, perm: "account.read", hint: "Comptes, équipes, vérification des professionnels" },
+  { label: "Statistiques", section: "Analytics", icon: BarChart3, perm: "analytics.read", hint: "Activité de la plateforme" },
+  { label: "Journal d’actions", section: "Sécurité & Audit", icon: Activity, perm: "audit.read", hint: "Historique des décisions" },
+  { label: "Paramètres", section: "Configuration", icon: Settings, perm: "settings.read", hint: "Agendas, automatisations, rôles" },
+];
+const ALL_MENU = [...MENU, ...ADMIN_MENU];
+const SECTIONS = [...NAV.map((n) => n.key), "Prospects", ...ADMIN_NAV.map((n) => n.key)] as string[];
 // Old ?tab= values keep working (bookmarks, notifications).
 const LEGACY: Record<string, [Section, string?]> = {
   "Vue d’ensemble": ["Accueil"], Comptes: ["Réseau"], Vérifications: ["Réseau", "Vérifications"], "Rendez-vous": ["Opérations", "Rendez-vous"],
-  "Journal d’actions": ["Sécurité & Audit"], Paramètres: ["Configuration"], "Cabinets & équipes": ["Cabinets"], "Demandes SmilePec": ["Support"],
-  "Priorités opérationnelles": ["Opérations", "Poses à venir"], "Bilan comptable": ["Finance"],
+  "Journal d’actions": ["Sécurité & Audit"], Paramètres: ["Configuration"], "Cabinets & équipes": ["Cabinets"], "Demandes SmilePec": ["Prospects"],
+  "Priorités opérationnelles": ["Opérations", "Poses à venir"], "Tâches des cabinets": ["Opérations", "Tâches cabinets"], "Bilan comptable": ["Finance"],
 };
 
 export default function AdminConsole({ account, logout }: { account: Account; logout: () => void }) {
@@ -104,14 +105,16 @@ export default function AdminConsole({ account, logout }: { account: Account; lo
   if (me.assist) return <CommandContext.Provider value={cc}><AssistMode session={me.assist} exit={async () => { await api("cc-assist-end", {}); await loadMe(); cc.toast("Mode assistance terminé et journalisé."); }} /></CommandContext.Provider>;
   const allowed = (perm?: string) => !perm || cc.can(perm);
   const badge = (b?: "inbox" | "support") => (b === "inbox" ? badges.inbox : b === "support" ? badges.support : 0);
-  const Page = { "Dossiers PEC": PecWorkspace, Accueil: Home, Inbox, Cabinets, Opérations: Operations, Finance, Support, Réseau: Network, Analytics, "Sécurité & Audit": Security, Configuration: Config }[section];
+  const adminOpen = ADMIN_MENU.some((m) => m.section === section);
+  const item = (m: MenuItem) => { const on = m.section === section; const I = m.icon; return <button key={m.label} title={m.hint} className={on ? "active" : ""} aria-current={on ? "page" : undefined} onClick={() => cc.go(m.section)}><I size={17} aria-hidden />{m.label}{!!badge(m.badge) && <span className={"cc-nav-badge" + (m.badge === "inbox" && badges.urgent ? " urgent" : "")} aria-label={`${badge(m.badge)} en attente`}>{badge(m.badge)}</span>}</button>; };
+  const Page = { "Dossiers PEC": PecWorkspace, Accueil: Home, Inbox, Prospects, Cabinets, Opérations: Operations, Finance, Support, Réseau: Network, Analytics, "Sécurité & Audit": Security, Configuration: Config }[section];
   return <CommandContext.Provider value={cc}>
     <div className="cc-app">
       <aside className={"cc-sidebar" + (menu ? " open" : "")} aria-label="Navigation administration">
         <a className="cc-brand" href="/admin"><img src="/brand/smilepec-original-logo.svg" alt="SmilePec" /></a>
-        <span className="cc-nav-label">Administration générale</span>
-        <nav>{MENU.filter((m) => allowed(m.perm)).map((m) => { const on = menuActive(m, section, sub); const I = m.icon; return <button key={m.label} className={on ? "active" : ""} aria-current={on ? "page" : undefined} onClick={() => cc.go(m.section, m.sub)}><I size={17} aria-hidden />{m.label}{!!badge(m.badge) && <span className={"cc-nav-badge" + (m.badge === "inbox" && badges.urgent ? " urgent" : "")} aria-label={`${badge(m.badge)} en attente`}>{badge(m.badge)}</span>}</button>; })}</nav>
-        <p className="cc-nav-label">Espace Amel · gestion des cabinets clients</p>
+        <span className="cc-nav-label">Au quotidien</span>
+        <nav>{MENU.filter((m) => allowed(m.perm)).map(item)}</nav>
+        {ADMIN_MENU.some((m) => allowed(m.perm)) && <details className="cc-nav-group" open={adminOpen || undefined}><summary className="cc-nav-label">Administration</summary><nav>{ADMIN_MENU.filter((m) => allowed(m.perm)).map(item)}</nav></details>}
         <div className="cc-identity"><span className="cc-avatar">{account.name[0]}</span><div><strong>{account.name}</strong><small>{me.role_label}</small></div></div>
         <button className="cc-btn is-ghost" onClick={logout}><LogOut size={15} />Se déconnecter</button>
       </aside>
@@ -119,7 +122,7 @@ export default function AdminConsole({ account, logout }: { account: Account; lo
       <div className="cc-main">
         <header className="cc-topbar">
           <button className="cc-icon cc-menu-btn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X size={18} /> : <Menu size={18} />}</button>
-          <span className="cc-crumb"><Activity size={13} aria-hidden /> SmilePec <span>/</span> <strong>{MENU.find((m) => menuActive(m, section, sub))?.label || section}</strong></span>
+          <span className="cc-crumb"><Activity size={13} aria-hidden /> SmilePec <span>/</span> <strong>{ALL_MENU.find((m) => m.section === section)?.label || section}</strong></span>
           <button className="cc-searchbar" onClick={() => setPalette(true)} aria-label="Rechercher dans SmilePec (Ctrl K)"><Search size={15} aria-hidden /><span>Rechercher dans SmilePec…</span><kbd>{navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} K</kbd></button>
           <Notifications unread={badges.notifications} onChange={loadBadges} />
           <button className="cc-icon" aria-label="Actualiser" onClick={() => { cc.bump(); loadMe(); }}><RefreshCw size={17} /></button>
@@ -128,7 +131,7 @@ export default function AdminConsole({ account, logout }: { account: Account; lo
         </header>
         <main className="cc-content" id="main"><Page /></main>
         <nav className="cc-dock" aria-label="Navigation rapide">
-          {([["Accueil", HomeIcon, "Accueil"], ["Inbox", InboxIcon, "À traiter"], ["Cabinets", Building2, "Cabinets"], ["Support", LifeBuoy, "Demandes"]] as const).filter(([k]) => allowed(NAV.find((n) => n.key === k)?.perm)).map(([k, I, label]) => <button key={k} className={section === k ? "active" : ""} onClick={() => cc.go(k)}><I size={20} />{label}{k === "Inbox" && !!badges.inbox && <span className="cc-nav-badge">{badges.inbox}</span>}</button>)}
+          {([["Accueil", HomeIcon, "Accueil"], ["Inbox", InboxIcon, "À traiter"], ["Prospects", UserPlus, "Prospects"], ["Cabinets", Building2, "Cabinets"]] as const).filter(([k]) => allowed(ALL_MENU.find((n) => n.section === k)?.perm)).map(([k, I, label]) => <button key={k} className={section === k ? "active" : ""} onClick={() => cc.go(k)}><I size={20} />{label}{k === "Inbox" && !!badges.inbox && <span className="cc-nav-badge">{badges.inbox}</span>}</button>)}
           <button className={menu ? "active" : ""} onClick={() => setMenu(!menu)}><Menu size={20} />Plus</button>
         </nav>
       </div>

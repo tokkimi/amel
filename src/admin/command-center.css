@@ -482,3 +482,28 @@
 .cc-calendar-settings{padding:24px;border:1px solid var(--cc-border);border-radius:20px;background:var(--cc-surface,#fff)}
 .cc-calendar-settings>h2{margin:0 0 12px}.cc-calendar-settings>p{line-height:1.7}
 @media(max-width:850px){.cc-app .cc-tabs{flex-wrap:wrap;overflow-x:visible;gap:4px;touch-action:pan-y}.cc-app .cc-tabs button{flex:0 1 auto;white-space:normal;min-height:44px;line-height:1.4}.cc-calendar-settings{padding:18px}.cc-calendar-settings .cc-inline{flex-wrap:wrap}.cc-calendar-settings select{max-width:100%}}
+
+/* Simplified menu: everyday entries, administration folded */
+.cc-nav-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+.cc-nav-group > summary::-webkit-details-marker { display: none; }
+.cc-nav-group > summary::after { content: "▸"; font-size: 11px; transition: transform .15s; }
+.cc-nav-group[open] > summary::after { transform: rotate(90deg); }
+.cc-nav-group > nav button { font-size: 13px; }
+
+/* Prospects */
+.cc-next-urgent { color: var(--cc-accent-strong); font-weight: 650; }
+.cc-prospect-next { display: grid; gap: 2px; padding: 14px 16px; border-radius: 12px; background: var(--cc-soft); border: 1px solid var(--cc-border); }
+.cc-prospect-next small { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--cc-faint); font-weight: 700; }
+.cc-prospect-next strong { font-size: 16px; }
+.cc-prospect-next.is-urgent { background: var(--cc-accent-soft); border-color: transparent; }
+.cc-prospect-next.is-urgent strong { color: var(--cc-accent-strong); }
+.cc-prospect-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-prospect-steps li { font-size: 12px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--cc-border); color: var(--cc-faint); }
+.cc-prospect-steps li.done { color: var(--cc-muted); background: var(--cc-soft); }
+.cc-prospect-steps li.done::before { content: "✓ "; }
+.cc-prospect-steps li.current { color: #fff; background: var(--cc-accent-strong); border-color: var(--cc-accent-strong); font-weight: 650; }
+.cc-recap-preview { margin-top: 12px; padding: 20px; border: 1px solid var(--cc-border-strong); border-radius: 14px; background: var(--cc-surface); }
+.cc-tech-details { border: 1px solid var(--cc-border); border-radius: 12px; padding: 10px 14px; background: var(--cc-surface); }
+.cc-tech-details > summary { cursor: pointer; font-weight: 650; color: var(--cc-muted); }
+.cc-tech-details[open] > summary { margin-bottom: 10px; }
+.cc-app textarea { width: 100%; }

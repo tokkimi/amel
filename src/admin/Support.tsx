@@ -1,4 +1,3 @@
-import ContactWorkflow from './ContactWorkflow';
 import { useEffect, useState } from "react";
 import { Lock, Send } from "lucide-react";
 import DocumentPreview from "../DocumentPreview";
@@ -35,8 +34,8 @@ export default function Support() {
   ];
   const k = data?.kpis;
   return <div className="cc-stack">
-    <header className="cc-page-head"><div><h1>Demandes SmilePec</h1><p>Demandes des cabinets, délais de réponse et échanges — réponses au cabinet et notes internes séparées.</p></div>{cc.can("support.reply") && <button className="cc-btn is-primary" onClick={() => setRequest(true)}><Send size={15} />Demander des informations</button>}</header>
-    <div className="cc-inline"><button className="cc-btn" onClick={reload} disabled={loading}>Actualiser les demandes</button>{error&&<p role="alert">{error}</p>}</div><ContactWorkflow settings={data?.followup_settings} requests={data?.contact_requests||[]} slots={data?.contact_slots||[]} reload={reload}/>
+    <header className="cc-page-head"><div><h1>Demandes des cabinets</h1><p>Les messages de vos cabinets clients et vos délais de réponse — réponses au cabinet et notes internes séparées. Les nouveaux contacts du site sont dans « Prospects ».</p></div>{cc.can("support.reply") && <button className="cc-btn is-primary" onClick={() => setRequest(true)}><Send size={15} />Demander des informations</button>}</header>
+    <div className="cc-inline"><button className="cc-btn" onClick={reload} disabled={loading}>Actualiser les demandes</button>{error&&<p role="alert">{error}</p>}</div>
     {k && <div className="cc-kpis">
       <Kpi label="Nouveaux" value={k.new} tone={k.new ? "info" : "neutral"} onClick={() => setStatus("new")} />
       <Kpi label="En cours" value={k.open} onClick={() => setStatus("active")} />

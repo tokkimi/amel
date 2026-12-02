@@ -19,11 +19,12 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
   }, [q]);
   const nav = (label: string, section: Section, sub?: string, icon = ArrowRight, perm?: string): Item | null => (perm && !cc.can(perm) ? null : { id: "nav-" + label, group: "Actions", label, icon, run: () => cc.go(section, sub) });
   const actions = ([
-    nav("Ouvrir l’accueil", "Accueil"), nav("Ouvrir l’Inbox", "Inbox", undefined, Inbox), nav("Tickets urgents", "Inbox", "urgent", LifeBuoy),
+    nav("Ouvrir l’accueil", "Accueil"), nav("À traiter", "Inbox", undefined, Inbox), nav("Tickets urgents", "Inbox", "urgent", LifeBuoy),
     nav("Mes tâches", "Inbox", "mine", ListTodo), nav("Vérifications en attente", "Réseau", "Vérifications", ShieldCheck, "verification.read"),
-    nav("Ouvrir Finance", "Finance", undefined, FileText, "billing.read"), nav("Support Center", "Support", undefined, LifeBuoy, "support.read"),
+    nav("Prospects", "Prospects", undefined, ArrowRight, "support.read"), nav("Planning & tâches", "Opérations", undefined, ListTodo, "cabinet.read"),
+    nav("Finances", "Finance", undefined, FileText, "billing.read"), nav("Demandes des cabinets", "Support", undefined, LifeBuoy, "support.read"),
     nav("Cabinets à relancer", "Cabinets", "relancer", Building2, "cabinet.read"), nav("Nouveaux cabinets", "Cabinets", "new", Building2, "cabinet.read"),
-    nav("Onboarding bloqué", "Réseau", "Onboarding", Building2, "cabinet.read"), nav("Analytics", "Analytics", undefined, ArrowRight, "analytics.read"),
+    nav("Onboarding bloqué", "Réseau", "Onboarding", Building2, "cabinet.read"), nav("Statistiques", "Analytics", undefined, ArrowRight, "analytics.read"),
     nav("Journal d’audit", "Sécurité & Audit", undefined, ShieldCheck, "audit.read"),
     cc.can("inbox.manage") ? { id: "create-task", group: "Actions", label: "Créer une tâche", icon: ListTodo, run: () => cc.createTask() } : null,
   ].filter(Boolean) as Item[]);

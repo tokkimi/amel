@@ -26,9 +26,10 @@ export default function Home() {
     </div>
     <Card title="Pilotage complet" action={<span className="cc-muted">Les données cabinet restent cloisonnées</span>}>
       <div className="cc-inline">
-        {cc.can("pec.manage") && <button className="cc-btn is-primary" onClick={() => cc.go("Dossiers PEC")}><Briefcase size={15} />Tableau PEC par colonnes</button>}
-        {cc.can("cabinet.read") && <button className="cc-btn" onClick={() => cc.go("Opérations", "Tâches cabinets")}><ListTodo size={15} />Tâches de tous les cabinets</button>}
-        {cc.can("billing.read") && <button className="cc-btn" onClick={() => cc.go("Finance")}><Euro size={15} />Bilan financier détaillé</button>}
+        {cc.can("pec.manage") && <button className="cc-btn is-primary" onClick={() => cc.go("Dossiers PEC")}><Briefcase size={15} />Dossiers PEC</button>}
+        {cc.can("support.read") && <button className="cc-btn" onClick={() => cc.go("Prospects")}><ArrowRight size={15} />Prospects</button>}
+        {cc.can("cabinet.read") && <button className="cc-btn" onClick={() => cc.go("Opérations", "Tâches cabinets")}><ListTodo size={15} />Planning & tâches</button>}
+        {cc.can("billing.read") && <button className="cc-btn" onClick={() => cc.go("Finance")}><Euro size={15} />Finances</button>}
       </div>
     </Card>
     <div className="cc-home-grid">

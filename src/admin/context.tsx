@@ -8,7 +8,7 @@ export type Me = {
   roles: { key: string; label: string; permissions: string[] }[];
   assist: { id: string; cabinet_id: string; cabinet_name: string; reason: string; started_at: string } | null;
 };
-export type Section = "Dossiers PEC" | "Accueil" | "Inbox" | "Cabinets" | "Opérations" | "Finance" | "Support" | "Réseau" | "Analytics" | "Sécurité & Audit" | "Configuration";
+export type Section = "Dossiers PEC" | "Accueil" | "Inbox" | "Prospects" | "Cabinets" | "Opérations" | "Finance" | "Support" | "Réseau" | "Analytics" | "Sécurité & Audit" | "Configuration";
 export type CC = {
   me: Me;
   can: (permission: string) => boolean;
