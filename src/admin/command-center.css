@@ -54,7 +54,7 @@
 
 /* Layout */
 .cc-sidebar { position: fixed; inset: 0 auto 0 0; width: 236px; background: var(--cc-surface); border-right: 1px solid var(--cc-border); padding: 20px 14px 16px; display: flex; flex-direction: column; gap: 4px; z-index: 50; overflow-y: auto; }
-.cc-brand img { height: 26px; width: auto; max-width: 100%; margin: 0 8px 10px; }
+.cc-brand img { height: 30px; width: auto; margin: 0 8px 10px; }
 .cc-nav-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--cc-faint); font-weight: 700; margin: 14px 10px 6px; }
 .cc-sidebar nav { display: flex; flex-direction: column; gap: 2px; }
 .cc-app .cc-sidebar nav button { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 9px; font-size: 14px; color: var(--cc-muted) !important; text-align: left; cursor: pointer; }
@@ -477,3 +477,8 @@
 .cc-pec-cabinet-metrics em { font-style:normal; font-size:11px; padding:3px 7px; border-radius:999px; background:var(--cc-soft); border:1px solid var(--cc-border); white-space:nowrap; }.cc-pec-cabinet-metrics em.critical { color:var(--cc-critical); background:var(--cc-critical-bg); }.cc-pec-cabinet-metrics em.warn { color:var(--cc-warn); background:var(--cc-warn-bg); }
 .cc-message-files,.support-attachments { list-style:none; padding:0; margin:8px 0 0; display:flex; gap:6px; flex-wrap:wrap; }.cc-message-files a,.support-attachments a { display:inline-flex; max-width:100%; overflow-wrap:anywhere; padding:4px 8px; border-radius:7px; background:var(--cc-accent-soft); color:var(--cc-accent-strong); font-size:12px; font-weight:600; }
 @media (max-width:760px) { .cc-pec-pipeline { grid-template-columns:repeat(2,minmax(0,1fr)); }.cc-pec-cabinets .cc-list-row { align-items:flex-start; }.cc-pec-cabinet-metrics { justify-content:flex-start; } }
+
+/* Calendar connections belong to Platform settings; tabs wrap on touch screens. */
+.cc-calendar-settings{padding:24px;border:1px solid var(--cc-border);border-radius:20px;background:var(--cc-surface,#fff)}
+.cc-calendar-settings>h2{margin:0 0 12px}.cc-calendar-settings>p{line-height:1.7}
+@media(max-width:850px){.cc-app .cc-tabs{flex-wrap:wrap;overflow-x:visible;gap:4px;touch-action:pan-y}.cc-app .cc-tabs button{flex:0 1 auto;white-space:normal;min-height:44px;line-height:1.4}.cc-calendar-settings{padding:18px}.cc-calendar-settings .cc-inline{flex-wrap:wrap}.cc-calendar-settings select{max-width:100%}}

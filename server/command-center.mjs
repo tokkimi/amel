@@ -1,4 +1,7 @@
+import {calendarStatus,startCalendar,syncCalendar,disconnectCalendar,chooseCalendarType} from './calendar-connections.mjs';
+import {createContactSlot,saveContactFollowup,saveFollowupSettings,sendContactRecap,deliverContactNotice} from './contact-workflow.mjs';
 import {smilepecFinance} from './smilepec-finance.mjs';
+import { queueCommunication } from './collaboration-mail.mjs';
 // Amelib Command Center — admin-only API actions (prefix "cc-").
 // Every action checks the internal permission it needs; every mutation is audited.
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -30,7 +33,7 @@ const REQUIRED = {
   'cc-me': null, 'cc-badges': null, 'cc-home': null, 'cc-inbox': null, 'cc-event': null, 'cc-search': null, 'cc-notifications': null, 'cc-views': null, 'cc-ask': null,
   'cc-event-create': 'inbox.manage', 'cc-event-update': 'inbox.manage', 'cc-bulk': null, 'cc-note-add': null, 'cc-view-save': null, 'cc-view-delete': null,
   'cc-cabinets': 'cabinet.read', 'cc-cabinet': 'cabinet.read', 'cc-timeline': null, 'cc-crm-update': 'cabinet.update', 'cc-cabinet-create': 'cabinet.update', 'cc-report': 'cabinet.read', 'cc-report-prepared': 'export.bulk',
-  'cc-support': 'support.read', 'cc-ticket': 'support.read', 'cc-ticket-create': 'support.reply', 'cc-ticket-reply': 'support.reply', 'cc-ticket-update': 'support.reply', 'cc-pec-report-send': 'pec.manage',
+  'cc-calendar-status':'appointment.manage','cc-calendar-connect':'appointment.manage','cc-calendar-sync':'appointment.manage','cc-calendar-disconnect':'appointment.manage','cc-calendar-type':'appointment.manage', 'cc-contact-notice-retry': 'support.reply', 'cc-contact-recap-send': 'support.reply', 'cc-contact-settings': 'settings.update', 'cc-contact-slot': 'appointment.manage', 'cc-contact-followup': 'support.reply', 'cc-support': 'support.read', 'cc-ticket': 'support.read', 'cc-ticket-create': 'support.reply', 'cc-ticket-reply': 'support.reply', 'cc-ticket-update': 'support.reply', 'cc-pec-report-send': 'pec.manage',
   'cc-verifications': 'verification.read', 'cc-verification-update': null, 'cc-accounts': 'account.read',
   'cc-finance': 'billing.read', 'cc-operations': 'cabinet.read', 'cc-analytics': 'analytics.read', 'cc-pec-overview': 'pec.manage', 'cc-audit': 'audit.read',
   'cc-config': 'settings.read', 'cc-system': 'settings.read', 'cc-rule-update': 'settings.update', 'cc-automations-run': 'settings.update',
@@ -450,8 +453,19 @@ export async function commandCenterAction({ action, req, b, sql, account, send, 
     return true;
   }
 
+  if(action==='cc-calendar-status'&&GET){send({connections:await calendarStatus(sql,account.id)});return true;}
+  if(action==='cc-calendar-connect'&&POST){const session=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('amelib_session='))?.slice(15)||'';send(await startCalendar(sql,account.id,b.provider,session));return true;}
+  if(action==='cc-calendar-sync'&&POST){send(await syncCalendar(sql,account.id,b.provider));return true;}
+  if(action==='cc-calendar-type'&&POST){send(await chooseCalendarType(sql,account.id,b.event_type));return true;}
+  if(action==='cc-calendar-disconnect'&&POST){send(await disconnectCalendar(sql,account.id,b.provider));await audit({action:'calendar_disconnected',entityType:'account',entityId:account.id,detail:'Connexion agenda retirée'});return true;}
+  if(action==='cc-contact-notice-retry'&&POST){if(!isUuid(b.id))throw fail(400,'Demande invalide.');send(await deliverContactNotice(sql,b.id));return true;}
+  if(action==='cc-contact-recap-send'&&POST){const result=await sendContactRecap(sql,b);await audit({action:'contact_recap_sent',entityType:'contact_request',entityId:b.id,detail:'Récapitulatif envoyé au contact'});send(result);return true;}
+  if(action==='cc-contact-settings'&&POST){const settings=await saveFollowupSettings(sql,b);await audit({action:'contact_followup_settings_saved',entityType:'settings',entityId:'contact-followup-settings',detail:'Mode et délai des relances modifiés'});send({ok:true,settings});return true;}
+  if(action==='cc-contact-slot'&&POST){const slot=await createContactSlot(sql,account,b);await audit({action:'contact_slot_created',entityType:'contact_slot',entityId:slot.id,detail:'Créneau public ouvert'});send({ok:true,slot});return true;}
+  if(action==='cc-contact-followup'&&POST){const lead=await saveContactFollowup(sql,b,account);await audit({action:'contact_followup_saved',entityType:'contact_request',entityId:b.id,detail:'Suivi après rendez-vous enregistré'});send({ok:true,lead});return true;}
   // ── Support Center ──────────────────────────────────────────────────────────────────────────
   if (action === 'cc-support' && GET) {
+    const contactRequests=await sql`SELECT p.value||jsonb_build_object('email_delivery',coalesce(m.value->>'status','pending'),'email_error',coalesce(m.value->>'error','')) AS value FROM platform_state p LEFT JOIN platform_state m ON m.key='contact-mail:'||(p.value->>'id') WHERE p.key LIKE 'contact-request:%' ORDER BY p.updated_at DESC LIMIT 200`;
     const rows = await sql`SELECT t.id,t.subject,t.status,t.priority,t.category,t.owner_id,t.due_at,t.first_response_at,t.resolved_at,t.reopened_count,t.last_reply_at,t.created_at,t.updated_at,
       a.name AS requester,a.email AS requester_email,o.name AS owner_name,
       coalesce((SELECT cm.owner_id FROM clinic_members cm WHERE cm.member_id=a.id AND cm.active AND cm.accepted LIMIT 1),a.id) AS cabinet_id,
@@ -461,7 +475,9 @@ export async function commandCenterAction({ action, req, b, sql, account, send, 
       FROM support_tickets t JOIN accounts a ON a.id=t.account_id LEFT JOIN accounts o ON o.id=t.owner_id ORDER BY t.updated_at DESC LIMIT 500`;
     const tickets = rows.map((t) => ({ ...t, sla: slaState(t) }));
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    send({ tickets, kpis: {
+    const contactSlots=await sql`SELECT value FROM platform_state WHERE key LIKE 'contact-slot:%' AND (value->>'starts_at')::timestamptz>now() ORDER BY value->>'starts_at' LIMIT 100`;
+    const [followupConfig]=await sql`SELECT value FROM platform_state WHERE key='contact-followup-settings'`;
+    send({ tickets, followup_settings:followupConfig?.value||{mode:'manual',delay_hours:48}, contact_slots:contactSlots.map(r=>r.value), contact_requests:contactRequests.map(r=>r.value), kpis: {
       new: tickets.filter((t) => t.status === 'new').length,
       open: tickets.filter((t) => ['open', 'in_progress'].includes(t.status)).length,
       waiting: tickets.filter((t) => t.status === 'waiting_customer').length,
@@ -501,6 +517,7 @@ export async function commandCenterAction({ action, req, b, sql, account, send, 
       sql`INSERT INTO notifications(id,account_id,kind,title,body,href,cabinet_id,category) VALUES(${randomUUID()},${cabinet.id},'support','Informations demandées par SmilePec',${subject},'/pro?tab=SmilePec',${cabinet.id},'document')`,
       audit({ action: 'support_request_created', entityType: 'ticket', entityId: id, tenantId: cabinet.id, after: { subject, priority, category, due_at: dateOrNull(b.due_at) }, detail: 'Demande d’informations envoyée au cabinet' }),
     ]);
+    await queueCommunication(sql,cabinet.id,'Informations demandées par SmilePec');
     send({ ok: true, id });
     return true;
   }
@@ -548,6 +565,7 @@ export async function commandCenterAction({ action, req, b, sql, account, send, 
     ];
     if (isPublic) writes.push(sql`INSERT INTO notifications(id,account_id,kind,title,body,href) VALUES(${randomUUID()},${ticket.account_id},'support','Réponse de SmilePec',${ticket.subject},'/pro?tab=SmilePec')`);
     await sql.transaction(writes);
+    if(isPublic)await queueCommunication(sql,ticket.account_id,'Nouveau message de SmilePec');
     send({ ok: true, status });
     return true;
   }

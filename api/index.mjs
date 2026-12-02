@@ -1,4 +1,8 @@
+import {filterCalendarSlots} from '../server/calendar-connections.mjs';
+import {publicSlots,deliverContactNotice} from '../server/contact-workflow.mjs';
 import {savePec,pecReport,presentTask} from '../server/pec.mjs';
+import { cabinetAccess, collaborationAction } from '../server/collaboration.mjs';
+import { draftAction } from '../server/drafts.mjs';
 import {billingAction} from "../server/billing.mjs";
 import { database } from "../server/db.mjs";
 import { workspaceAction } from "../server/workspace.mjs";
@@ -84,6 +88,42 @@ export default async function handler(req, res) {
       if (rows[0].count > max)
         throw fail(429, "Trop de tentatives. Réessayez dans 15 minutes.");
     };
+    if(action==='public-contact-slots'&&req.method==='GET'){const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'unknown').split(',')[0];await limit('calendar-slots:'+hash(ip),60);return send({slots:await publicSlots(sql)});}
+    if(action==='public-contact'){
+      if(req.method!=='POST')throw fail(405,'Requête POST nécessaire.');
+      const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'unknown').split(',')[0];
+      await limit('contact-ip:'+hash(ip),5);
+      if(b.website)throw fail(400,'Demande invalide.');
+      const name=clean(b.name,120),email=clean(b.email,254).toLowerCase(),phone=clean(b.phone,40),reason=clean(b.reason,2000);
+      if(!name||!reason||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw fail(400,'Indiquez votre nom, votre e-mail et le motif du rendez-vous.');
+      await limit('contact-email:'+hash(email),3);
+      const id=randomUUID(),reference='SP-'+id.slice(0,8).toUpperCase();
+      const slotId=String(b.slot_id||'');if(!/^[0-9a-f-]{36}$/i.test(slotId))throw fail(400,'Choisissez un créneau disponible.');
+      const [selectedSlot]=await sql`SELECT value FROM platform_state WHERE key=${'contact-slot:'+slotId} AND value->>'status'='open'`;
+      if(!selectedSlot||(await filterCalendarSlots(sql,[selectedSlot.value],{refresh:true})).length!==1)throw fail(409,'Ce créneau n’est plus disponible. Choisissez un autre horaire.');
+      const value=JSON.stringify({id,reference,name,email,phone,reason,status:'new',created_at:new Date().toISOString()});
+      const admins=await sql`SELECT a.id FROM accounts a LEFT JOIN admin_members m ON m.account_id=a.id WHERE a.role='admin' AND NOT a.suspended AND coalesce(m.internal_role,'platform_owner') IN('platform_owner','operations_admin','support_agent')`;
+      if(!admins.length)throw fail(503,'Le formulaire est momentanément indisponible. Contactez-nous par WhatsApp ou téléphone.');
+      const booked=await sql`WITH slot AS (
+        UPDATE platform_state SET value=value||jsonb_build_object('status','reserved','request_id',${id}::text),updated_at=now()
+        WHERE key=${'contact-slot:'+slotId} AND value->>'status'='open' AND (value->>'starts_at')::timestamptz>now()+interval '1 hour' RETURNING value
+      ), lead AS (
+        INSERT INTO platform_state(key,value) SELECT ${'contact-request:'+id},${value}::jsonb||jsonb_build_object('slot_id',${slotId}::text,'starts_at',slot.value->>'starts_at','host_name',slot.value->>'host_name','email_status','pending') FROM slot RETURNING value
+      ), notices AS (
+        INSERT INTO notifications(id,account_id,kind,title,body,href,category)
+        SELECT md5(${id}::text||a.id::text)::uuid,a.id,'support','Nouvelle demande de rendez-vous',${reference+' · '+name},'/admin?tab=Demandes+SmilePec','support'
+        FROM accounts a LEFT JOIN admin_members m ON m.account_id=a.id CROSS JOIN lead
+        WHERE a.role='admin' AND NOT a.suspended AND coalesce(m.internal_role,'platform_owner') IN('platform_owner','operations_admin','support_agent') RETURNING id
+      ), event AS (
+        INSERT INTO operational_events(id,type,severity,entity_type,entity_id,title,description,dedupe_key)
+        SELECT ${id},'support','medium','contact_request',${id},${'Rendez-vous à valider — '+name},${reference+' · '+reason},${'contact-request:'+id} FROM lead RETURNING id
+      ), mail AS (
+        INSERT INTO platform_state(key,value) SELECT ${'contact-mail:'+id},jsonb_build_object('request_id',${id}::text,'status','pending','attempts',0,'created_at',now()) FROM lead RETURNING key
+      ) SELECT value FROM lead`;
+      if(!booked.length)throw fail(409,'Ce créneau vient d’être réservé. Choisissez-en un autre.');
+      await deliverContactNotice(sql,id).catch(()=>null);
+      return send({ok:true,reference});
+    }
     const cookie = (token, age = 604800) =>
       res.setHeader(
         "Set-Cookie",
@@ -262,7 +302,19 @@ export default async function handler(req, res) {
     };
     if (permissionByAction[action] && !can(permissionByAction[action]))
       throw fail(403, "Votre rôle dans le cabinet ne permet pas cette action.");
-    if (req.method === "POST") await limit("write:" + account.id, 150);
+    if (req.method === "POST") await limit((action==='collaboration-file-chunk'?"upload:":"write:") + account.id, action==='collaboration-file-chunk'?1000:150);
+    if(await draftAction({action,req,b,sql,account,send})) return;
+    if(await collaborationAction({action,req,res,b,sql,account,workspaceId,membership,internal,send,limit})) return;
+    if(account.role!=='admin' && (account.role==='professional'||membership)) {
+      const access=await cabinetAccess(sql,workspaceId);
+      if(!access.active){
+        if(action==='dashboard'&&req.method==='GET'){
+          const [profile]=await sql`SELECT * FROM profiles WHERE account_id=${workspaceId}`;
+          return send({account:safeAccount(account),workspaceId,profile,access,appointments:[],slots:[],ledger:[],patients:[],services:[],documents:[],tasks:[],missions:[],members:[],permissions:[],isOwner:!membership});
+        }
+        if(!['logout','support','support-create','support-reply','notifications','notification-read','feature-flags'].includes(action))throw fail(403,'Les outils du cabinet seront ouverts après acceptation du devis SmilePec. Retrouvez votre demande dans l’onglet SmilePec.');
+      }
+    }
     if(await billingAction({action,req,b,sql,account,workspaceId,can,send,internal})) return;
     // Internal RBAC: legacy admin actions keep working for full admins and are refused to narrower internal roles.
     const legacyPermission = account.role === "admin" && (LEGACY_ACTION_PERMISSION[action] || (action === "support" ? "support.read" : null));
